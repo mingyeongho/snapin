@@ -7,9 +7,14 @@ private final class FloatingPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
+    private func isCommandC(_ event: NSEvent) -> Bool {
+        event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+            && event.charactersIgnoringModifiers?.lowercased() == "c"
+    }
+
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown {
-            NSLog("패널 클릭: appActive=\(NSApp.isActive), isKey=\(isKeyWindow)")
+            DebugLog.write("패널 클릭: appActive=\(NSApp.isActive), isKey=\(isKeyWindow)")
             NSApp.activate(ignoringOtherApps: true)
             makeKey()
         }
@@ -17,13 +22,21 @@ private final class FloatingPanel: NSPanel {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-           event.charactersIgnoringModifiers?.lowercased() == "c" {
-            NSLog("플로팅 이미지 클립보드 복사 실행")
+        if isCommandC(event) {
+            DebugLog.write("performKeyEquivalent에서 ⌘C 감지")
             onCopy?()
             return true
         }
         return super.performKeyEquivalent(with: event)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if isCommandC(event) {
+            DebugLog.write("keyDown에서 ⌘C 감지")
+            onCopy?()
+            return
+        }
+        super.keyDown(with: event)
     }
 }
 
@@ -40,7 +53,7 @@ final class FloatingPanelManager {
                   event.charactersIgnoringModifiers?.lowercased() == "c",
                   let panel = NSApp.keyWindow as? FloatingPanel
             else { return event }
-            NSLog("로컬 모니터에서 ⌘C 감지 → 복사 실행")
+            DebugLog.write("로컬 모니터에서 ⌘C 감지 → 복사 실행")
             panel.onCopy?()
             return nil
         }
@@ -61,11 +74,10 @@ final class FloatingPanelManager {
         panel.onCopy = { [weak panel] in
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
-            if let data = try? Data(contentsOf: imageURL) {
-                pasteboard.setData(data, forType: .png)
-            } else {
-                pasteboard.writeObjects([image])
-            }
+            // NSImage 객체로 쓰면 TIFF/PNG 등 여러 형식이 함께 제공되어
+            // 어떤 앱에든 붙여넣을 수 있다
+            let success = pasteboard.writeObjects([image])
+            DebugLog.write("클립보드 복사 실행: 성공=\(success)")
             // 복사됐다는 짧은 깜빡임 피드백
             guard let panel else { return }
             NSAnimationContext.runAnimationGroup({ context in
