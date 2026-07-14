@@ -18,6 +18,17 @@ private final class FloatingPanel: NSPanel {
     var onCopy: (() -> Void)?
     var onPreview: (() -> Void)?
     var onSave: (() -> Void)?
+    var onFocusChange: ((Bool) -> Void)?
+
+    override func becomeKey() {
+        super.becomeKey()
+        onFocusChange?(true)
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        onFocusChange?(false)
+    }
 
     override var canBecomeKey: Bool { true }
 
@@ -138,9 +149,13 @@ final class FloatingPanelManager {
             Self.saveWithDialog(imageURL: imageURL, panel: panel)
         }
 
+        let focusState = FloatingFocusState()
+        panel.onFocusChange = { focusState.isFocused = $0 }
+
         panel.contentView = NSHostingView(
             rootView: FloatingImageView(
                 image: image,
+                focusState: focusState,
                 onClose: { [weak panel] in panel?.close() },
                 onCopy: { [weak panel] in panel?.onCopy?() },
                 onSave: { [weak panel] in (panel as? FloatingPanel)?.onSave?() },

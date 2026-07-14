@@ -1,7 +1,14 @@
+import Combine
 import SwiftUI
+
+/// 패널의 키(포커스) 상태를 뷰에 전달하기 위한 관찰 객체.
+final class FloatingFocusState: ObservableObject {
+    @Published var isFocused = false
+}
 
 struct FloatingImageView: View {
     let image: NSImage
+    @ObservedObject var focusState: FloatingFocusState
     let onClose: () -> Void
     let onCopy: () -> Void
     let onSave: () -> Void
@@ -18,9 +25,18 @@ struct FloatingImageView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(
+                // 포커스된 캡처는 테두리를 진하게 + 안쪽 그림자로 뚜렷하게 구분
                 RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(.white.opacity(0.25), lineWidth: 1)
+                    .strokeBorder(
+                        .white.opacity(focusState.isFocused ? 0.95 : 0.25),
+                        lineWidth: focusState.isFocused ? 2.5 : 1
+                    )
+                    .shadow(
+                        color: .black.opacity(focusState.isFocused ? 0.8 : 0),
+                        radius: focusState.isFocused ? 5 : 0
+                    )
             )
+            .animation(.easeOut(duration: 0.12), value: focusState.isFocused)
             .overlay(alignment: .topTrailing) {
                 if hovering {
                     Button(action: onClose) {
