@@ -1,4 +1,6 @@
-# post-it 📌
+# Snapin 📌
+
+> snap(캡처)해서 pin(고정)한다 — Snapin.
 
 화면을 캡처하면 **캡처한 바로 그 자리에** 이미지가 포스트잇처럼 떠 있는 macOS 메뉴바 앱.
 참고 자료를 여러 장 띄워놓고 작업하거나, 캡처에 메모를 달아 Obsidian으로 보내는 용도로 만들었습니다.
@@ -42,7 +44,7 @@
 2. 첫 저장 시 볼트에 전용 폴더를 자동 생성:
    ```
    내볼트/
-   └── Post-it/
+   └── Snapin/
        ├── <제목>.md          ← 태그(frontmatter) + 이미지 임베드 + 메모 본문
        └── attachments/
            └── <캡처>.png
@@ -67,7 +69,7 @@
 git clone https://github.com/mingyeongho/post-it.git
 cd post-it
 xcodebuild -project post-it.xcodeproj -scheme post-it -configuration Debug -derivedDataPath build build
-open build/Build/Products/Debug/post-it.app
+open build/Build/Products/Debug/Snapin.app
 ```
 
 Xcode에서 프로젝트를 열어 ▶ Run 해도 됩니다. (메뉴바에 이미 실행 중인 인스턴스가 있으면 먼저 종료하세요 — 중복 실행 방지 가드가 새 인스턴스를 종료시킵니다.)
@@ -88,8 +90,8 @@ Xcode에서 프로젝트를 열어 ▶ Run 해도 됩니다. (메뉴바에 이�
 ## 프로젝트 구조
 
 ```
-post-it/
-├── PostItApp.swift            # 앱 진입점, 메뉴바(MenuBarExtra), 온보딩
+post-it/                       # 소스 폴더 (저장소 이름은 개발 초기 명칭 유지)
+├── SnapinApp.swift            # 앱 진입점, 메뉴바(MenuBarExtra), 온보딩
 ├── AppState.swift             # 캡처→저장→플로팅 흐름 조립
 ├── SelectionOverlay.swift     # 전 화면 영역 선택 오버레이
 ├── CaptureService.swift       # screencapture -R 실행, 데스크탑 저장
@@ -102,7 +104,7 @@ post-it/
 ├── MemoPanelView.swift        # 메모 탭 (제목/태그/마크다운)
 ├── MarkdownTextEditor.swift   # NSTextView 기반 라이브 마크다운 에디터
 ├── TagTokenField.swift        # NSTokenField 기반 태그 입력
-└── ObsidianExporter.swift     # 볼트 감지, Post-it/ 폴더 규약, 노트 생성
+└── ObsidianExporter.swift     # 볼트 감지, Snapin/ 폴더 규약, 노트 생성
 ```
 
 설계·구현 계획 문서는 [docs/superpowers/](docs/superpowers/)에 있습니다.

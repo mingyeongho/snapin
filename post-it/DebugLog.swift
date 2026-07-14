@@ -1,9 +1,9 @@
 import Foundation
 
 /// 유니파이드 로그 대신 파일로 남기는 간단한 디버그 로그.
-/// tail -f /tmp/post-it-debug.log 로 확인한다.
+/// tail -f /tmp/snapin-debug.log 로 확인한다.
 enum DebugLog {
-    private static let url = URL(fileURLWithPath: "/tmp/post-it-debug.log")
+    private static let url = URL(fileURLWithPath: "/tmp/snapin-debug.log")
 
     static func write(_ message: String) {
         let line = "\(Date()) \(message)\n"
