@@ -1,5 +1,13 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
+
+/// 한글 등 다른 입력 소스에서도 동작하도록 문자 대신 물리 키 코드로 ⌘C를 판별한다.
+/// (한글 모드에서는 charactersIgnoringModifiers가 "c"가 아니라 "ㅊ"으로 들어온다)
+private func isCommandC(_ event: NSEvent) -> Bool {
+    event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+        && event.keyCode == UInt16(kVK_ANSI_C)
+}
 
 /// 클릭하면 키 입력을 받아 ⌘C(이미지 복사)를 처리하는 플로팅 패널.
 private final class FloatingPanel: NSPanel {
@@ -7,14 +15,9 @@ private final class FloatingPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
-    private func isCommandC(_ event: NSEvent) -> Bool {
-        event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
-            && event.charactersIgnoringModifiers?.lowercased() == "c"
-    }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown {
-            DebugLog.write("패널 클릭: appActive=\(NSApp.isActive), isKey=\(isKeyWindow)")
             NSApp.activate(ignoringOtherApps: true)
             makeKey()
         }
@@ -23,7 +26,6 @@ private final class FloatingPanel: NSPanel {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if isCommandC(event) {
-            DebugLog.write("performKeyEquivalent에서 ⌘C 감지")
             onCopy?()
             return true
         }
@@ -32,7 +34,6 @@ private final class FloatingPanel: NSPanel {
 
     override func keyDown(with event: NSEvent) {
         if isCommandC(event) {
-            DebugLog.write("keyDown에서 ⌘C 감지")
             onCopy?()
             return
         }
@@ -49,11 +50,10 @@ final class FloatingPanelManager {
     init() {
         // responder 체인을 타지 않고 앱에 들어온 ⌘C를 직접 감지한다
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-                  event.charactersIgnoringModifiers?.lowercased() == "c",
+            guard isCommandC(event),
                   let panel = NSApp.keyWindow as? FloatingPanel
             else { return event }
-            DebugLog.write("로컬 모니터에서 ⌘C 감지 → 복사 실행")
+            DebugLog.write("⌘C 감지 → 복사 실행")
             panel.onCopy?()
             return nil
         }
