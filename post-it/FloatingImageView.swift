@@ -3,8 +3,11 @@ import SwiftUI
 struct FloatingImageView: View {
     let image: NSImage
     let onClose: () -> Void
+    let onCopy: () -> Void
+    let onPinChange: (Bool) -> Void
 
     @State private var hovering = false
+    @State private var pinned = true
 
     var body: some View {
         Image(nsImage: image)
@@ -18,16 +21,33 @@ struct FloatingImageView: View {
             )
             .overlay(alignment: .topTrailing) {
                 if hovering {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 20))
-                            .foregroundStyle(.white, .black.opacity(0.6))
+                    HStack(spacing: 4) {
+                        Button(action: onCopy) {
+                            Image(systemName: "doc.on.doc.fill")
+                                .font(.system(size: 16))
+                                .foregroundStyle(.white, .black.opacity(0.6))
+                        }
+                        .buttonStyle(.plain)
+                        Button(action: onClose) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 20))
+                                .foregroundStyle(.white, .black.opacity(0.6))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                     .padding(6)
                 }
             }
             .onHover { hovering = $0 }
             .onTapGesture(count: 2, perform: onClose)
+            .contextMenu {
+                Toggle("모든 데스크톱에서 고정", isOn: $pinned)
+                Button("복사", action: onCopy)
+                Divider()
+                Button("닫기", action: onClose)
+            }
+            .onChange(of: pinned) { _, newValue in
+                onPinChange(newValue)
+            }
     }
 }

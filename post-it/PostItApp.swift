@@ -21,6 +21,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotKey = HotKeyManager()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 중복 실행 방지: 이미 다른 인스턴스가 떠 있으면 종료
+        // (단축키·패널이 인스턴스별로 분산되는 문제 예방)
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        if NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).count > 1 {
+            NSApp.terminate(nil)
+            return
+        }
+
         NSApp.setActivationPolicy(.accessory)
         hotKey.onHotKey = { AppState.shared.captureAndFloat() }
         hotKey.register()

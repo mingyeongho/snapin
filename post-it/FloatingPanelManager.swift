@@ -1,21 +1,95 @@
 import AppKit
 import SwiftUI
 
+/// 클릭하면 키 입력을 받아 ⌘C(이미지 복사)를 처리하는 플로팅 패널.
+private final class FloatingPanel: NSPanel {
+    var onCopy: (() -> Void)?
+
+    override var canBecomeKey: Bool { true }
+
+    private func isCommandC(_ event: NSEvent) -> Bool {
+        event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+            && event.charactersIgnoringModifiers?.lowercased() == "c"
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown {
+            DebugLog.write("패널 클릭: appActive=\(NSApp.isActive), isKey=\(isKeyWindow)")
+            NSApp.activate(ignoringOtherApps: true)
+            makeKey()
+        }
+        super.sendEvent(event)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if isCommandC(event) {
+            DebugLog.write("performKeyEquivalent에서 ⌘C 감지")
+            onCopy?()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if isCommandC(event) {
+            DebugLog.write("keyDown에서 ⌘C 감지")
+            onCopy?()
+            return
+        }
+        super.keyDown(with: event)
+    }
+}
+
 @MainActor
 final class FloatingPanelManager {
     private var panels: [NSPanel] = []
     private var cascadeIndex = 0
+    private var keyMonitor: Any?
+
+    init() {
+        // responder 체인을 타지 않고 앱에 들어온 ⌘C를 직접 감지한다
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+                  event.charactersIgnoringModifiers?.lowercased() == "c",
+                  let panel = NSApp.keyWindow as? FloatingPanel
+            else { return event }
+            DebugLog.write("로컬 모니터에서 ⌘C 감지 → 복사 실행")
+            panel.onCopy?()
+            return nil
+        }
+    }
 
     /// selection이 있으면 캡처한 바로 그 위치·크기로 띄우고, 없으면 화면 중앙 계단식.
     func show(imageURL: URL, at selection: NSRect? = nil) {
         guard let image = NSImage(contentsOf: imageURL) else { return }
 
-        let panel = NSPanel(
+        // nonactivatingPanel을 빼서 클릭 시 OS가 앱을 활성화하게 한다
+        // (macOS 14+ 협조적 활성화에서 코드 호출은 거부될 수 있음)
+        let panel = FloatingPanel(
             contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel, .resizable],
+            styleMask: [.borderless, .resizable],
             backing: .buffered,
             defer: false
         )
+        panel.onCopy = { [weak panel] in
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            // NSImage 객체로 쓰면 TIFF/PNG 등 여러 형식이 함께 제공되어
+            // 어떤 앱에든 붙여넣을 수 있다
+            let success = pasteboard.writeObjects([image])
+            DebugLog.write("클립보드 복사 실행: 성공=\(success)")
+            // 복사됐다는 짧은 깜빡임 피드백
+            guard let panel else { return }
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.08
+                panel.animator().alphaValue = 0.5
+            }, completionHandler: {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.15
+                    panel.animator().alphaValue = 1
+                }
+            })
+        }
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isMovableByWindowBackground = true
@@ -43,9 +117,18 @@ final class FloatingPanelManager {
         )
 
         panel.contentView = NSHostingView(
-            rootView: FloatingImageView(image: image) { [weak panel] in
-                panel?.close()
-            }
+            rootView: FloatingImageView(
+                image: image,
+                onClose: { [weak panel] in panel?.close() },
+                onCopy: { [weak panel] in panel?.onCopy?() },
+                onPinChange: { [weak panel] pinned in
+                    // 고정 ON: 모든 데스크톱(스페이스)에 따라다님
+                    // 고정 OFF: 항상 위 유지하되 현재 데스크톱에만 남음
+                    panel?.collectionBehavior = pinned
+                        ? [.canJoinAllSpaces, .fullScreenAuxiliary]
+                        : [.fullScreenAuxiliary]
+                }
+            )
         )
 
         panel.orderFrontRegardless()
