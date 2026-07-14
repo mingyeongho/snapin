@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 한글 등 다른 입력 소스에서도 동작하도록 문자 대신 물리 키 코드로 ⌘C를 판별한다.
 /// (한글 모드에서는 charactersIgnoringModifiers가 "c"가 아니라 "ㅊ"으로 들어온다)
@@ -112,9 +113,7 @@ final class FloatingPanelManager {
                 onClose: { [weak panel] in panel?.close() },
                 onCopy: { [weak panel] in panel?.onCopy?() },
                 onSave: { [weak panel] in
-                    if CaptureService.saveToDesktop(imageURL) != nil, let panel {
-                        Self.blink(panel)
-                    }
+                    Self.saveWithDialog(imageURL: imageURL, panel: panel)
                 },
                 onPinChange: { [weak panel] pinned in
                     // 고정 ON: 모든 데스크톱(스페이스)에 따라다님
@@ -145,6 +144,26 @@ final class FloatingPanelManager {
         let open = panels
         panels.removeAll()
         open.forEach { $0.close() }
+    }
+
+    /// 파일명과 저장 위치를 고를 수 있는 표준 저장 대화상자를 띄운다.
+    private static func saveWithDialog(imageURL: URL, panel: NSPanel?) {
+        let savePanel = NSSavePanel()
+        savePanel.nameFieldStringValue = imageURL.lastPathComponent
+        savePanel.allowedContentTypes = [.png]
+        savePanel.directoryURL = FileManager.default
+            .urls(for: .desktopDirectory, in: .userDomainMask).first
+        savePanel.canCreateDirectories = true
+
+        NSApp.activate(ignoringOtherApps: true)
+        guard savePanel.runModal() == .OK, let dest = savePanel.url else { return }
+        do {
+            let data = try Data(contentsOf: imageURL)
+            try data.write(to: dest)
+            if let panel { blink(panel) }
+        } catch {
+            DebugLog.write("저장 실패: \(error)")
+        }
     }
 
     /// 동작이 실행됐다는 짧은 깜빡임 피드백
