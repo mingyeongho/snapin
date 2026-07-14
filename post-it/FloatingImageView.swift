@@ -42,11 +42,14 @@ struct FloatingImageView: View {
             .onHover { hovering = $0 }
             .onTapGesture(count: 2, perform: onClose)
             .contextMenu {
-                Toggle("모든 데스크톱에서 고정", isOn: $pinned)
-                Button("복사", action: onCopy)
-                Button("저장", action: onSave)
+                Toggle(isOn: $pinned) {
+                    Label("모든 데스크톱에서 고정", systemImage: "pin")
+                }
+                Button("복사", systemImage: "doc.on.doc", action: onCopy)
+                    .keyboardShortcut("c")
+                Button("저장", systemImage: "square.and.arrow.down", action: onSave)
                 Divider()
-                Button("닫기", action: onClose)
+                Button("닫기", systemImage: "xmark", action: onClose)
             }
             .onChange(of: pinned) { _, newValue in
                 onPinChange(newValue)

@@ -9,9 +9,10 @@ struct MenuContent: View {
     let onCloseAll: () -> Void
 
     var body: some View {
-        Button("영역 캡처 (⇧⌘4)", action: onCapture)
+        Button("영역 캡처", systemImage: "camera.viewfinder", action: onCapture)
+            .keyboardShortcut("4", modifiers: [.command, .shift])
         if !recents.captures.isEmpty {
-            Menu("최근 캡처") {
+            Menu("최근 캡처", systemImage: "clock.arrow.circlepath") {
                 ForEach(recents.captures, id: \.self) { url in
                     Button {
                         onRefloat(url)
@@ -24,12 +25,15 @@ struct MenuContent: View {
                 }
             }
         }
-        Button("모든 플로팅 닫기", action: onCloseAll)
+        Button("모든 플로팅 닫기", systemImage: "rectangle.stack.badge.minus", action: onCloseAll)
         Divider()
-        Toggle("자동 저장", isOn: $appState.autoSaveEnabled)
+        Toggle(isOn: $appState.autoSaveEnabled) {
+            Label("자동 저장", systemImage: "square.and.arrow.down")
+        }
         LaunchAtLoginToggle()
         Divider()
-        Button("종료") { NSApp.terminate(nil) }
+        Button("종료", systemImage: "power") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
     }
 
     /// 메뉴 항목용 소형 썸네일 (높이 24pt, 비율 유지)
@@ -54,7 +58,7 @@ struct LaunchAtLoginToggle: View {
     @State private var enabled = SMAppService.mainApp.status == .enabled
 
     var body: some View {
-        Toggle("로그인 시 자동 실행", isOn: Binding(
+        Toggle(isOn: Binding(
             get: { enabled },
             set: { newValue in
                 do {
@@ -69,6 +73,8 @@ struct LaunchAtLoginToggle: View {
                     enabled = SMAppService.mainApp.status == .enabled
                 }
             }
-        ))
+        )) {
+            Label("로그인 시 자동 실행", systemImage: "person.badge.key")
+        }
     }
 }
