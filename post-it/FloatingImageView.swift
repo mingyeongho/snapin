@@ -26,6 +26,7 @@ struct FloatingImageView: View {
     @State private var memoText = ""
     @State private var tagInput = ""
     @State private var tags: [String] = []
+    @FocusState private var memoFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -84,9 +85,8 @@ struct FloatingImageView: View {
 
     private var memoSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField("메모 입력…", text: $memoText, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(2 ... 2)
+            memoEditor
+                .frame(maxHeight: .infinity)
             TextField("태그 입력 후 return", text: $tagInput)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(addTag)
@@ -111,7 +111,6 @@ struct FloatingImageView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
         }
         .padding(10)
         .frame(height: Self.memoHeight - 8)
@@ -120,6 +119,63 @@ struct FloatingImageView: View {
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.gray.opacity(0.5), lineWidth: 1)
         )
+    }
+
+    /// 편집 중에는 여러 줄 입력이 되는 에디터, 포커스가 벗어나면 마크다운 렌더링 표시.
+    @ViewBuilder
+    private var memoEditor: some View {
+        if memoFocused || memoText.isEmpty {
+            ZStack(alignment: .topLeading) {
+                if memoText.isEmpty {
+                    Text("메모 입력… (마크다운 지원)")
+                        .font(.callout)
+                        .foregroundStyle(.tertiary)
+                        .padding(.top, 5)
+                        .padding(.leading, 6)
+                        .allowsHitTesting(false)
+                }
+                TextEditor(text: $memoText)
+                    .font(.callout)
+                    .scrollContentBackground(.hidden)
+                    .focused($memoFocused)
+            }
+            .padding(2)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(Color.gray.opacity(0.35), lineWidth: 1)
+            )
+        } else {
+            ScrollView {
+                Text(renderedMemo)
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(6)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color(nsColor: .textBackgroundColor).opacity(0.6))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(Color.gray.opacity(0.25), lineWidth: 1)
+            )
+            .onTapGesture { memoFocused = true }
+        }
+    }
+
+    /// 줄바꿈을 보존하는 인라인 마크다운(굵게·기울임·코드·링크) 렌더링.
+    private var renderedMemo: AttributedString {
+        (try? AttributedString(
+            markdown: memoText,
+            options: AttributedString.MarkdownParsingOptions(
+                interpretedSyntax: .inlineOnlyPreservingWhitespace
+            )
+        )) ?? AttributedString(memoText)
     }
 
     private func addTag() {
