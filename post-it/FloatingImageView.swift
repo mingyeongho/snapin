@@ -6,16 +6,6 @@ final class FloatingFocusState: ObservableObject {
     @Published var isFocused = false
 }
 
-/// 누르는 순간 살짝 줄어들며 눌림을 시각적으로 보여주는 버튼 스타일.
-private struct PressFeedbackButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.82 : 1)
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
-    }
-}
-
 struct FloatingImageView: View {
     /// 드롭 섀도가 그려질 투명 여백. 패널 프레임 계산과 공유한다.
     static let shadowMargin: CGFloat = 32
@@ -28,8 +18,6 @@ struct FloatingImageView: View {
     let onPreview: () -> Void
     let onPinChange: (Bool) -> Void
 
-    @State private var hovering = false
-    @State private var closeHovering = false
     @State private var pinned = true
 
     var body: some View {
@@ -49,22 +37,6 @@ struct FloatingImageView: View {
                     .blur(radius: focusState.isFocused ? 4 : 2)
                     .offset(y: focusState.isFocused ? 3 : 1)
             )
-            .overlay(alignment: .topTrailing) {
-                if hovering {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 20))
-                            .foregroundStyle(.white, .black.opacity(closeHovering ? 0.9 : 0.6))
-                    }
-                    .buttonStyle(PressFeedbackButtonStyle())
-                    .pointerStyle(.link)
-                    .scaleEffect(closeHovering ? 1.15 : 1)
-                    .onHover { closeHovering = $0 }
-                    .animation(.easeOut(duration: 0.1), value: closeHovering)
-                    .padding(6)
-                }
-            }
-            .onHover { hovering = $0 }
             .onTapGesture(count: 2, perform: onClose)
             .contextMenu {
                 Button("복사", systemImage: "doc.on.doc", action: onCopy)
