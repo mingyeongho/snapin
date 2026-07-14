@@ -33,7 +33,6 @@ struct MenuContent: View {
         LaunchAtLoginToggle()
         Divider()
         Button("종료", systemImage: "power") { NSApp.terminate(nil) }
-            .keyboardShortcut("q")
     }
 
     /// 메뉴 항목용 소형 썸네일 (높이 24pt, 비율 유지)

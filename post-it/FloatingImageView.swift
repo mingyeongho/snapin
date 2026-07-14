@@ -18,7 +18,6 @@ struct FloatingImageView: View {
     let onPreview: () -> Void
     let onPinChange: (Bool) -> Void
 
-    @State private var hovering = false
     @State private var pinned = true
 
     var body: some View {
@@ -26,6 +25,10 @@ struct FloatingImageView: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Color.gray.opacity(0.5), lineWidth: 1)
+            )
             // box-shadow — focus: rgba(0,0,0,0.24) 0 3px 8px / not-focus: rgba(0,0,0,0.16) 0 1px 4px
             // .shadow 필터 대신 블러 도형을 직접 그려서 창 이동·닫기 시 아티팩트를 방지한다
             .background(
@@ -34,19 +37,6 @@ struct FloatingImageView: View {
                     .blur(radius: focusState.isFocused ? 4 : 2)
                     .offset(y: focusState.isFocused ? 3 : 1)
             )
-            .overlay(alignment: .topTrailing) {
-                if hovering {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 20))
-                            .foregroundStyle(.white, .black.opacity(0.6))
-                    }
-                    .buttonStyle(.plain)
-                    .padding(6)
-                }
-            }
-            .onHover { hovering = $0 }
-            .onTapGesture(count: 2, perform: onClose)
             .contextMenu {
                 Button("복사", systemImage: "doc.on.doc", action: onCopy)
                     .keyboardShortcut("c")
