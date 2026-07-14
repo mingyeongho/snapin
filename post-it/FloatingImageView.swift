@@ -3,8 +3,11 @@ import SwiftUI
 struct FloatingImageView: View {
     let image: NSImage
     let onClose: () -> Void
+    let onCopy: () -> Void
+    let onPinChange: (Bool) -> Void
 
     @State private var hovering = false
+    @State private var pinned = true
 
     var body: some View {
         Image(nsImage: image)
@@ -29,5 +32,14 @@ struct FloatingImageView: View {
             }
             .onHover { hovering = $0 }
             .onTapGesture(count: 2, perform: onClose)
+            .contextMenu {
+                Toggle("화면 고정", isOn: $pinned)
+                Button("복사", action: onCopy)
+                Divider()
+                Button("닫기", action: onClose)
+            }
+            .onChange(of: pinned) { _, newValue in
+                onPinChange(newValue)
+            }
     }
 }

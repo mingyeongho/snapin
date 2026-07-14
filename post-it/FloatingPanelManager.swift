@@ -8,9 +8,8 @@ private final class FloatingPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
-        // 비활성 앱에는 키 이벤트가 전달되지 않으므로,
-        // 패널을 클릭하는 순간 앱을 활성화해 ⌘C를 받을 수 있게 한다
         if event.type == .leftMouseDown {
+            NSLog("패널 클릭: appActive=\(NSApp.isActive), isKey=\(isKeyWindow)")
             NSApp.activate(ignoringOtherApps: true)
             makeKey()
         }
@@ -32,14 +31,30 @@ private final class FloatingPanel: NSPanel {
 final class FloatingPanelManager {
     private var panels: [NSPanel] = []
     private var cascadeIndex = 0
+    private var keyMonitor: Any?
+
+    init() {
+        // responder 체인을 타지 않고 앱에 들어온 ⌘C를 직접 감지한다
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+                  event.charactersIgnoringModifiers?.lowercased() == "c",
+                  let panel = NSApp.keyWindow as? FloatingPanel
+            else { return event }
+            NSLog("로컬 모니터에서 ⌘C 감지 → 복사 실행")
+            panel.onCopy?()
+            return nil
+        }
+    }
 
     /// selection이 있으면 캡처한 바로 그 위치·크기로 띄우고, 없으면 화면 중앙 계단식.
     func show(imageURL: URL, at selection: NSRect? = nil) {
         guard let image = NSImage(contentsOf: imageURL) else { return }
 
+        // nonactivatingPanel을 빼서 클릭 시 OS가 앱을 활성화하게 한다
+        // (macOS 14+ 협조적 활성화에서 코드 호출은 거부될 수 있음)
         let panel = FloatingPanel(
             contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel, .resizable],
+            styleMask: [.borderless, .resizable],
             backing: .buffered,
             defer: false
         )
@@ -90,9 +105,14 @@ final class FloatingPanelManager {
         )
 
         panel.contentView = NSHostingView(
-            rootView: FloatingImageView(image: image) { [weak panel] in
-                panel?.close()
-            }
+            rootView: FloatingImageView(
+                image: image,
+                onClose: { [weak panel] in panel?.close() },
+                onCopy: { [weak panel] in panel?.onCopy?() },
+                onPinChange: { [weak panel] pinned in
+                    panel?.level = pinned ? .floating : .normal
+                }
+            )
         )
 
         panel.orderFrontRegardless()
