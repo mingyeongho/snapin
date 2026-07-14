@@ -1,7 +1,17 @@
+import Combine
 import SwiftUI
 
+/// 패널의 키(포커스) 상태를 뷰에 전달하기 위한 관찰 객체.
+final class FloatingFocusState: ObservableObject {
+    @Published var isFocused = false
+}
+
 struct FloatingImageView: View {
+    /// 드롭 섀도가 그려질 투명 여백. 패널 프레임 계산과 공유한다.
+    static let shadowMargin: CGFloat = 32
+
     let image: NSImage
+    @ObservedObject var focusState: FloatingFocusState
     let onClose: () -> Void
     let onCopy: () -> Void
     let onSave: () -> Void
@@ -15,40 +25,37 @@ struct FloatingImageView: View {
         Image(nsImage: image)
             .resizable()
             .aspectRatio(contentMode: .fit)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(.white.opacity(0.25), lineWidth: 1)
+            // box-shadow — focus: rgba(0,0,0,0.24) 0 3px 8px / not-focus: rgba(0,0,0,0.16) 0 1px 4px
+            .shadow(
+                color: .black.opacity(focusState.isFocused ? 0.24 : 0.16),
+                radius: focusState.isFocused ? 4 : 2,
+                x: 0,
+                y: focusState.isFocused ? 3 : 1
             )
             .overlay(alignment: .topTrailing) {
                 if hovering {
-                    HStack(spacing: 4) {
-                        Button(action: onCopy) {
-                            Image(systemName: "doc.on.doc.fill")
-                                .font(.system(size: 16))
-                                .foregroundStyle(.white, .black.opacity(0.6))
-                        }
-                        .buttonStyle(.plain)
-                        Button(action: onClose) {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 20))
-                                .foregroundStyle(.white, .black.opacity(0.6))
-                        }
-                        .buttonStyle(.plain)
+                    Button(action: onClose) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(.white, .black.opacity(0.6))
                     }
+                    .buttonStyle(.plain)
                     .padding(6)
                 }
             }
             .onHover { hovering = $0 }
             .onTapGesture(count: 2, perform: onClose)
             .contextMenu {
+                Button("복사", systemImage: "doc.on.doc", action: onCopy)
+                    .keyboardShortcut("c")
+                Divider()
                 Toggle(isOn: $pinned) {
                     Label("모든 데스크톱에서 고정", systemImage: "pin")
                 }
-                Button("복사", systemImage: "doc.on.doc", action: onCopy)
-                    .keyboardShortcut("c")
+                Divider()
                 Button("저장", systemImage: "square.and.arrow.down", action: onSave)
+                    .keyboardShortcut("s")
                 Button("미리보기 열기", systemImage: "eye", action: onPreview)
                     .keyboardShortcut(.space, modifiers: [])
                 Divider()
@@ -57,5 +64,8 @@ struct FloatingImageView: View {
             .onChange(of: pinned) { _, newValue in
                 onPinChange(newValue)
             }
+            .animation(.easeOut(duration: 0.12), value: focusState.isFocused)
+            .padding(Self.shadowMargin)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
