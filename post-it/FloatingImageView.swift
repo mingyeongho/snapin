@@ -23,20 +23,12 @@ struct FloatingImageView: View {
             )
             .overlay(alignment: .topTrailing) {
                 if hovering {
-                    HStack(spacing: 4) {
-                        Button(action: onCopy) {
-                            Image(systemName: "doc.on.doc.fill")
-                                .font(.system(size: 16))
-                                .foregroundStyle(.white, .black.opacity(0.6))
-                        }
-                        .buttonStyle(.plain)
-                        Button(action: onClose) {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 20))
-                                .foregroundStyle(.white, .black.opacity(0.6))
-                        }
-                        .buttonStyle(.plain)
+                    Button(action: onClose) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(.white, .black.opacity(0.6))
                     }
+                    .buttonStyle(.plain)
                     .padding(6)
                 }
             }
