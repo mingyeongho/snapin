@@ -13,6 +13,7 @@ private func isCommandC(_ event: NSEvent) -> Bool {
 /// 클릭하면 키 입력을 받아 ⌘C(이미지 복사)를 처리하는 플로팅 패널.
 private final class FloatingPanel: NSPanel {
     var onCopy: (() -> Void)?
+    var onPreview: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
 
@@ -36,6 +37,11 @@ private final class FloatingPanel: NSPanel {
     override func keyDown(with event: NSEvent) {
         if isCommandC(event) {
             onCopy?()
+            return
+        }
+        if event.keyCode == UInt16(kVK_Space),
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty {
+            onPreview?()
             return
         }
         super.keyDown(with: event)
@@ -107,6 +113,10 @@ final class FloatingPanelManager {
             height: minWidth * image.size.height / max(image.size.width, 1)
         )
 
+        panel.onPreview = {
+            Self.openInPreviewApp(imageURL)
+        }
+
         panel.contentView = NSHostingView(
             rootView: FloatingImageView(
                 image: image,
@@ -115,6 +125,7 @@ final class FloatingPanelManager {
                 onSave: { [weak panel] in
                     Self.saveWithDialog(imageURL: imageURL, panel: panel)
                 },
+                onPreview: { [weak panel] in (panel as? FloatingPanel)?.onPreview?() },
                 onPinChange: { [weak panel] pinned in
                     // 고정 ON: 모든 데스크톱(스페이스)에 따라다님
                     // 고정 OFF: 항상 위 유지하되 현재 데스크톱에만 남음
@@ -144,6 +155,20 @@ final class FloatingPanelManager {
         let open = panels
         panels.removeAll()
         open.forEach { $0.close() }
+    }
+
+    /// 캡처 파일을 미리보기(Preview) 앱으로 연다.
+    private static func openInPreviewApp(_ url: URL) {
+        if let previewApp = NSWorkspace.shared
+            .urlForApplication(withBundleIdentifier: "com.apple.Preview") {
+            NSWorkspace.shared.open(
+                [url],
+                withApplicationAt: previewApp,
+                configuration: NSWorkspace.OpenConfiguration()
+            )
+        } else {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     /// 파일명과 저장 위치를 고를 수 있는 표준 저장 대화상자를 띄운다.
