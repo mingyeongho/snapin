@@ -110,7 +110,11 @@ final class FloatingPanelManager {
                 onClose: { [weak panel] in panel?.close() },
                 onCopy: { [weak panel] in panel?.onCopy?() },
                 onPinChange: { [weak panel] pinned in
-                    panel?.level = pinned ? .floating : .normal
+                    // 고정 ON: 모든 데스크톱(스페이스)에 따라다님
+                    // 고정 OFF: 항상 위 유지하되 현재 데스크톱에만 남음
+                    panel?.collectionBehavior = pinned
+                        ? [.canJoinAllSpaces, .fullScreenAuxiliary]
+                        : [.fullScreenAuxiliary]
                 }
             )
         )
