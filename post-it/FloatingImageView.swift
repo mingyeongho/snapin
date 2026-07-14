@@ -9,8 +9,6 @@ final class FloatingFocusState: ObservableObject {
 struct FloatingImageView: View {
     /// 드롭 섀도가 그려질 투명 여백. 패널 프레임 계산과 공유한다.
     static let shadowMargin: CGFloat = 32
-    /// 메모 영역이 차지하는 총 높이(VStack 간격 포함). 패널 확장량과 정확히 일치해야 한다.
-    static let memoHeight: CGFloat = 150
 
     let image: NSImage
     @ObservedObject var focusState: FloatingFocusState
@@ -19,44 +17,20 @@ struct FloatingImageView: View {
     let onSave: () -> Void
     let onPreview: () -> Void
     let onPinChange: (Bool) -> Void
-    let onMemoToggle: (Bool) -> Void
 
     @State private var pinned = true
     @State private var showMemo = false
-    /// 창 확장이 끝난 뒤에 메모 뷰를 넣어야 이미지 크기가 흔들리지 않는다.
-    @State private var memoVisible = false
     @State private var memoText = ""
     @State private var tagInput = ""
     @State private var tags: [String] = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            imageView
-            if memoVisible {
-                memoSection
-                    .transition(.move(edge: .top).combined(with: .opacity))
+        imageView
+            .padding(Self.shadowMargin)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: pinned) { _, newValue in
+                onPinChange(newValue)
             }
-        }
-        .padding(Self.shadowMargin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onChange(of: pinned) { _, newValue in
-            onPinChange(newValue)
-        }
-        .onChange(of: showMemo) { _, shown in
-            if shown {
-                // 1) 창을 먼저 확장하고 2) 끝난 뒤 메모 탭만 애니메이션으로 등장
-                onMemoToggle(true)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                    withAnimation(.easeOut(duration: 0.18)) { memoVisible = true }
-                }
-            } else {
-                // 닫을 때는 역순: 메모 탭을 먼저 접고 창을 줄인다
-                withAnimation(.easeIn(duration: 0.15)) { memoVisible = false }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.17) {
-                    onMemoToggle(false)
-                }
-            }
-        }
     }
 
     private var imageView: some View {
@@ -76,6 +50,12 @@ struct FloatingImageView: View {
                     .blur(radius: focusState.isFocused ? 4 : 2)
                     .offset(y: focusState.isFocused ? 3 : 1)
             )
+            .overlay {
+                if showMemo {
+                    memoOverlay
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                }
+            }
             .contextMenu {
                 Button("복사", systemImage: "doc.on.doc", action: onCopy)
                     .keyboardShortcut("c")
@@ -84,7 +64,7 @@ struct FloatingImageView: View {
                     Label("모든 데스크톱에서 고정", systemImage: "pin")
                 }
                 Button(showMemo ? "메모 닫기" : "메모 추가", systemImage: "note.text") {
-                    showMemo.toggle()
+                    withAnimation(.easeOut(duration: 0.15)) { showMemo.toggle() }
                 }
                 Divider()
                 Button("저장", systemImage: "square.and.arrow.down", action: onSave)
@@ -98,65 +78,78 @@ struct FloatingImageView: View {
             .gesture(WindowDragGesture())
     }
 
-    private var memoSection: some View {
+    /// 이미지 위에 옵시디언 스타일로 떠오르는 마크다운 메모 오버레이.
+    private var memoOverlay: some View {
         VStack(alignment: .leading, spacing: 6) {
-            memoEditor
-                .frame(maxHeight: .infinity)
+            HStack {
+                Label("메모", systemImage: "note.text")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    withAnimation(.easeIn(duration: 0.12)) { showMemo = false }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            ZStack(alignment: .topLeading) {
+                if memoText.isEmpty {
+                    Text("메모 입력… (마크다운 지원)")
+                        .font(.callout)
+                        .foregroundStyle(.tertiary)
+                        .padding(.top, 6)
+                        .padding(.leading, 8)
+                        .allowsHitTesting(false)
+                }
+                MarkdownTextEditor(text: $memoText)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color(nsColor: .textBackgroundColor).opacity(0.7))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(Color.gray.opacity(0.3), lineWidth: 1)
+            )
             TextField("태그 입력 후 return", text: $tagInput)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(addTag)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(tags, id: \.self) { tag in
-                        HStack(spacing: 3) {
-                            Text("#\(tag)")
-                                .font(.caption)
-                            Button {
-                                tags.removeAll { $0 == tag }
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+            if !tags.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(tags, id: \.self) { tag in
+                            HStack(spacing: 3) {
+                                Text("#\(tag)")
+                                    .font(.caption)
+                                Button {
+                                    tags.removeAll { $0 == tag }
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Color.gray.opacity(0.18)))
                         }
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.gray.opacity(0.18)))
                     }
                 }
+                .frame(height: 24)
             }
         }
         .padding(10)
-        .frame(height: Self.memoHeight - 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(.regularMaterial))
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(.regularMaterial)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(Color.gray.opacity(0.5), lineWidth: 1)
-        )
-    }
-
-    /// 입력하면서 마크다운 문법이 바로 스타일링되는 라이브 에디터.
-    private var memoEditor: some View {
-        ZStack(alignment: .topLeading) {
-            if memoText.isEmpty {
-                Text("메모 입력… (마크다운 지원)")
-                    .font(.callout)
-                    .foregroundStyle(.tertiary)
-                    .padding(.top, 6)
-                    .padding(.leading, 8)
-                    .allowsHitTesting(false)
-            }
-            MarkdownTextEditor(text: $memoText)
-        }
-        .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color(nsColor: .textBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .strokeBorder(Color.gray.opacity(0.35), lineWidth: 1)
+                .strokeBorder(Color.gray.opacity(0.4), lineWidth: 1)
         )
     }
 

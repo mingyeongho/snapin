@@ -187,22 +187,6 @@ final class FloatingPanelManager {
                     panel?.collectionBehavior = pinned
                         ? [.canJoinAllSpaces, .fullScreenAuxiliary]
                         : [.fullScreenAuxiliary]
-                },
-                onMemoToggle: { [weak panel] shown in
-                    guard let panel else { return }
-                    let delta = FloatingImageView.memoHeight
-                    var frame = panel.frame
-                    if shown {
-                        // 메모 표시 중에는 비율 고정을 풀고 아래로 확장
-                        panel.contentAspectRatio = .zero
-                        frame.size.height += delta
-                        frame.origin.y -= delta
-                    } else {
-                        frame.size.height -= delta
-                        frame.origin.y += delta
-                        panel.contentAspectRatio = frame.size
-                    }
-                    panel.setFrame(frame, display: true, animate: true)
                 }
             )
         )
