@@ -74,6 +74,8 @@ private final class FloatingPanel: NSPanel {
 @MainActor
 final class FloatingPanelManager {
     private var panels: [NSPanel] = []
+    /// 캡처 패널별로 열려 있는 메모 탭
+    private var memoPanels: [ObjectIdentifier: NSPanel] = [:]
     private var cascadeIndex = 0
     private var keyMonitor: Any?
 
@@ -163,11 +165,16 @@ final class FloatingPanelManager {
             height: minWidth * image.size.height / max(image.size.width, 1) + margin * 2
         )
 
+        // 메모 제목 기본값은 저장될 파일명 (확장자 제외)
+        let memoState = CaptureMemoState(
+            title: imageURL.deletingPathExtension().lastPathComponent
+        )
+
         panel.onPreview = {
             Self.openInPreviewApp(imageURL)
         }
         panel.onSave = { [weak panel] in
-            Self.saveWithDialog(imageURL: imageURL, panel: panel)
+            Self.saveWithDialog(imageURL: imageURL, suggestedTitle: memoState.title, panel: panel)
         }
 
         let focusState = FloatingFocusState()
@@ -177,6 +184,7 @@ final class FloatingPanelManager {
             rootView: FloatingImageView(
                 image: image,
                 focusState: focusState,
+                memoState: memoState,
                 onClose: { [weak panel] in panel?.close() },
                 onCopy: { [weak panel] in panel?.onCopy?() },
                 onSave: { [weak panel] in (panel as? FloatingPanel)?.onSave?() },
@@ -187,6 +195,10 @@ final class FloatingPanelManager {
                     panel?.collectionBehavior = pinned
                         ? [.canJoinAllSpaces, .fullScreenAuxiliary]
                         : [.fullScreenAuxiliary]
+                },
+                onMemoToggle: { [weak self, weak panel] in
+                    guard let self, let panel = panel as? FloatingPanel else { return }
+                    self.toggleMemoPanel(for: panel, memoState: memoState)
                 }
             )
         )
@@ -207,7 +219,12 @@ final class FloatingPanelManager {
         ) { [weak self] note in
             guard let closing = note.object as? NSPanel else { return }
             Task { @MainActor in
-                self?.panels.removeAll { $0 === closing }
+                guard let self else { return }
+                self.panels.removeAll { $0 === closing }
+                // 캡처가 닫히면 딸린 메모 탭도 함께 닫는다
+                if let memoPanel = self.memoPanels.removeValue(forKey: ObjectIdentifier(closing)) {
+                    memoPanel.close()
+                }
             }
         }
     }
@@ -216,6 +233,57 @@ final class FloatingPanelManager {
         let open = panels
         panels.removeAll()
         open.forEach { $0.close() }
+    }
+
+    /// 캡처 옆에 400x400 메모 탭을 열거나 닫는다.
+    private func toggleMemoPanel(for capturePanel: FloatingPanel, memoState: CaptureMemoState) {
+        let key = ObjectIdentifier(capturePanel)
+        if let existing = memoPanels.removeValue(forKey: key) {
+            existing.close()
+            memoState.isMemoOpen = false
+            return
+        }
+
+        let memoPanel = FloatingPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        memoPanel.level = .floating
+        memoPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        memoPanel.backgroundColor = .clear
+        memoPanel.isOpaque = false
+        memoPanel.isReleasedWhenClosed = false
+        memoPanel.hidesOnDeactivate = false
+        memoPanel.setContentSize(NSSize(width: 400, height: 400))
+        memoPanel.contentView = NSHostingView(
+            rootView: MemoPanelView(state: memoState) { [weak self, weak capturePanel] in
+                guard let self, let capturePanel else { return }
+                self.toggleMemoPanel(for: capturePanel, memoState: memoState)
+            }
+        )
+
+        // 캡처 이미지 오른쪽에 상단 정렬로 배치, 화면을 벗어나면 왼쪽에
+        let margin = FloatingImageView.shadowMargin
+        let captureFrame = capturePanel.frame
+        var origin = NSPoint(
+            x: captureFrame.maxX - margin + 8,
+            y: captureFrame.maxY - margin - 400
+        )
+        if let screen = capturePanel.screen ?? NSScreen.main {
+            if origin.x + 400 > screen.visibleFrame.maxX {
+                origin.x = captureFrame.minX + margin - 8 - 400
+            }
+            origin.y = max(screen.visibleFrame.minY, origin.y)
+        }
+        memoPanel.setFrameOrigin(origin)
+
+        memoPanel.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+        memoPanel.makeKey()
+        memoPanels[key] = memoPanel
+        memoState.isMemoOpen = true
     }
 
     /// 캡처 파일을 미리보기(Preview) 앱으로 연다.
@@ -233,9 +301,13 @@ final class FloatingPanelManager {
     }
 
     /// 파일명과 저장 위치를 고를 수 있는 표준 저장 대화상자를 띄운다.
-    private static func saveWithDialog(imageURL: URL, panel: NSPanel?) {
+    /// 기본 파일명은 메모 탭의 제목을 따른다.
+    private static func saveWithDialog(imageURL: URL, suggestedTitle: String, panel: NSPanel?) {
         let savePanel = NSSavePanel()
-        savePanel.nameFieldStringValue = imageURL.lastPathComponent
+        let title = suggestedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        savePanel.nameFieldStringValue = title.isEmpty
+            ? imageURL.lastPathComponent
+            : (title.hasSuffix(".png") ? title : title + ".png")
         savePanel.allowedContentTypes = [.png]
         savePanel.directoryURL = FileManager.default
             .urls(for: .desktopDirectory, in: .userDomainMask).first
