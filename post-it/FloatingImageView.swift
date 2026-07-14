@@ -7,6 +7,9 @@ final class FloatingFocusState: ObservableObject {
 }
 
 struct FloatingImageView: View {
+    /// 드롭 섀도가 그려질 투명 여백. 패널 프레임 계산과 공유한다.
+    static let shadowMargin: CGFloat = 32
+
     let image: NSImage
     @ObservedObject var focusState: FloatingFocusState
     let onClose: () -> Void
@@ -22,21 +25,23 @@ struct FloatingImageView: View {
         Image(nsImage: image)
             .resizable()
             .aspectRatio(contentMode: .fit)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(
-                // 포커스된 캡처는 테두리를 진하게 + 안쪽 그림자로 뚜렷하게 구분
                 RoundedRectangle(cornerRadius: 10)
                     .strokeBorder(
                         .white.opacity(focusState.isFocused ? 0.95 : 0.25),
                         lineWidth: focusState.isFocused ? 2.5 : 1
                     )
-                    .shadow(
-                        color: .black.opacity(focusState.isFocused ? 0.8 : 0),
-                        radius: focusState.isFocused ? 5 : 0
-                    )
             )
-            .animation(.easeOut(duration: 0.12), value: focusState.isFocused)
+            // box-shadow — focus: rgba(100,100,111,0.2) 0 7px 29px / not-focus: rgba(149,157,165,0.2) 0 8px 24px
+            .shadow(
+                color: focusState.isFocused
+                    ? Color(red: 100 / 255, green: 100 / 255, blue: 111 / 255).opacity(0.2)
+                    : Color(red: 149 / 255, green: 157 / 255, blue: 165 / 255).opacity(0.2),
+                radius: focusState.isFocused ? 14.5 : 12,
+                x: 0,
+                y: focusState.isFocused ? 7 : 8
+            )
             .overlay(alignment: .topTrailing) {
                 if hovering {
                     Button(action: onClose) {
@@ -68,5 +73,8 @@ struct FloatingImageView: View {
             .onChange(of: pinned) { _, newValue in
                 onPinChange(newValue)
             }
+            .animation(.easeOut(duration: 0.12), value: focusState.isFocused)
+            .padding(Self.shadowMargin)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

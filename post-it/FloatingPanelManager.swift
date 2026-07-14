@@ -121,25 +121,42 @@ final class FloatingPanelManager {
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = .clear
         panel.isOpaque = false
-        panel.hasShadow = true
+        // 그림자는 뷰(SwiftUI)에서 투명 여백에 직접 그린다
+        panel.hasShadow = false
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
 
+        // 드롭 섀도 공간: 창은 이미지보다 margin만큼 크고, 이미지는 캡처 위치에 정확히 놓인다
+        let margin = FloatingImageView.shadowMargin
         if let selection {
-            // 캡처한 위치·크기 그대로
-            panel.setContentSize(selection.size)
-            panel.contentAspectRatio = image.size
-            panel.setFrameOrigin(selection.origin)
+            panel.setContentSize(NSSize(
+                width: selection.width + margin * 2,
+                height: selection.height + margin * 2
+            ))
+            panel.contentAspectRatio = NSSize(
+                width: selection.width + margin * 2,
+                height: selection.height + margin * 2
+            )
+            panel.setFrameOrigin(NSPoint(
+                x: selection.origin.x - margin,
+                y: selection.origin.y - margin
+            ))
         } else {
             let size = initialSize(for: image)
-            panel.setContentSize(size)
-            panel.contentAspectRatio = image.size
+            panel.setContentSize(NSSize(
+                width: size.width + margin * 2,
+                height: size.height + margin * 2
+            ))
+            panel.contentAspectRatio = NSSize(
+                width: size.width + margin * 2,
+                height: size.height + margin * 2
+            )
             position(panel)
         }
-        let minWidth = min(120, panel.frame.width)
+        let minWidth = min(120, panel.frame.width - margin * 2)
         panel.minSize = NSSize(
-            width: minWidth,
-            height: minWidth * image.size.height / max(image.size.width, 1)
+            width: minWidth + margin * 2,
+            height: minWidth * image.size.height / max(image.size.width, 1) + margin * 2
         )
 
         panel.onPreview = {
