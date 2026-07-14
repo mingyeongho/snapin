@@ -78,17 +78,7 @@ final class FloatingPanelManager {
             // 어떤 앱에든 붙여넣을 수 있다
             let success = pasteboard.writeObjects([image])
             DebugLog.write("클립보드 복사 실행: 성공=\(success)")
-            // 복사됐다는 짧은 깜빡임 피드백
-            guard let panel else { return }
-            NSAnimationContext.runAnimationGroup({ context in
-                context.duration = 0.08
-                panel.animator().alphaValue = 0.5
-            }, completionHandler: {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.15
-                    panel.animator().alphaValue = 1
-                }
-            })
+            if let panel { Self.blink(panel) }
         }
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -121,6 +111,11 @@ final class FloatingPanelManager {
                 image: image,
                 onClose: { [weak panel] in panel?.close() },
                 onCopy: { [weak panel] in panel?.onCopy?() },
+                onSave: { [weak panel] in
+                    if CaptureService.saveToDesktop(imageURL) != nil, let panel {
+                        Self.blink(panel)
+                    }
+                },
                 onPinChange: { [weak panel] pinned in
                     // 고정 ON: 모든 데스크톱(스페이스)에 따라다님
                     // 고정 OFF: 항상 위 유지하되 현재 데스크톱에만 남음
@@ -150,6 +145,19 @@ final class FloatingPanelManager {
         let open = panels
         panels.removeAll()
         open.forEach { $0.close() }
+    }
+
+    /// 동작이 실행됐다는 짧은 깜빡임 피드백
+    private static func blink(_ panel: NSPanel) {
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.08
+            panel.animator().alphaValue = 0.5
+        }, completionHandler: {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.15
+                panel.animator().alphaValue = 1
+            }
+        })
     }
 
     private func initialSize(for image: NSImage) -> NSSize {

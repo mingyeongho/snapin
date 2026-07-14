@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuContent: View {
     @ObservedObject var recents: RecentCapturesStore
+    @ObservedObject var appState: AppState
     let onCapture: () -> Void
     let onRefloat: (URL) -> Void
     let onCloseAll: () -> Void
@@ -25,6 +26,7 @@ struct MenuContent: View {
         }
         Button("모든 플로팅 닫기", action: onCloseAll)
         Divider()
+        Toggle("자동 저장", isOn: $appState.autoSaveEnabled)
         LaunchAtLoginToggle()
         Divider()
         Button("종료") { NSApp.terminate(nil) }

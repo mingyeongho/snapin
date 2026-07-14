@@ -9,6 +9,10 @@ final class AppState: ObservableObject {
     let panels = FloatingPanelManager()
     private let overlay = SelectionOverlayController()
 
+    @Published var autoSaveEnabled = UserDefaults.standard.bool(forKey: "autoSaveEnabled") {
+        didSet { UserDefaults.standard.set(autoSaveEnabled, forKey: "autoSaveEnabled") }
+    }
+
     func captureAndFloat() {
         overlay.begin { [weak self] selection in
             guard let self, let selection else { return }
@@ -24,8 +28,13 @@ final class AppState: ObservableObject {
                     let url = CaptureService.capture(cgRect: cgRect)
                     DispatchQueue.main.async {
                         guard let url else { return }
-                        self.recents.add(url)
-                        self.panels.show(imageURL: url, at: cocoaRect)
+                        // 자동 저장이 켜져 있으면 즉시 데스크탑에 저장하고
+                        // 이후 참조(최근 목록·플로팅)는 저장본을 가리킨다
+                        let finalURL = self.autoSaveEnabled
+                            ? (CaptureService.saveToDesktop(url) ?? url)
+                            : url
+                        self.recents.add(finalURL)
+                        self.panels.show(imageURL: finalURL, at: cocoaRect)
                     }
                 }
             }

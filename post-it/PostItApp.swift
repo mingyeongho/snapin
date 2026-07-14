@@ -8,6 +8,7 @@ struct PostItApp: App {
         MenuBarExtra("Post-it", systemImage: "camera.viewfinder") {
             MenuContent(
                 recents: AppState.shared.recents,
+                appState: AppState.shared,
                 onCapture: { AppState.shared.captureAndFloat() },
                 onRefloat: { AppState.shared.refloat($0) },
                 onCloseAll: { AppState.shared.panels.closeAll() }
