@@ -93,6 +93,10 @@ private final class SelectionView: NSView {
         )
     }
 
+    /// 키 상태가 아닌 오버레이(다른 모니터)에서도 첫 클릭이
+    /// 포커스 이동으로 소비되지 않고 바로 드래그 시작으로 인식되게 한다.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.withAlphaComponent(0.25).setFill()
         bounds.fill()
