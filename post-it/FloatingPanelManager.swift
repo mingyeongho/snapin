@@ -7,9 +7,20 @@ private final class FloatingPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
+    override func sendEvent(_ event: NSEvent) {
+        // 비활성 앱에는 키 이벤트가 전달되지 않으므로,
+        // 패널을 클릭하는 순간 앱을 활성화해 ⌘C를 받을 수 있게 한다
+        if event.type == .leftMouseDown {
+            NSApp.activate(ignoringOtherApps: true)
+            makeKey()
+        }
+        super.sendEvent(event)
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            event.charactersIgnoringModifiers?.lowercased() == "c" {
+            NSLog("플로팅 이미지 클립보드 복사 실행")
             onCopy?()
             return true
         }
