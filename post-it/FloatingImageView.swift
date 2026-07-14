@@ -12,11 +12,14 @@ struct FloatingImageView: View {
 
     let image: NSImage
     @ObservedObject var focusState: FloatingFocusState
+    @ObservedObject var memoState: CaptureMemoState
     let onClose: () -> Void
     let onCopy: () -> Void
     let onSave: () -> Void
     let onPreview: () -> Void
+    let onObsidianSave: () -> Void
     let onPinChange: (Bool) -> Void
+    let onMemoToggle: () -> Void
 
     @State private var pinned = true
 
@@ -44,19 +47,24 @@ struct FloatingImageView: View {
                 Toggle(isOn: $pinned) {
                     Label("모든 데스크톱에서 고정", systemImage: "pin")
                 }
+                Button(memoState.isMemoOpen ? "메모 닫기" : "메모 추가", systemImage: "note.text") {
+                    onMemoToggle()
+                }
                 Divider()
                 Button("저장", systemImage: "square.and.arrow.down", action: onSave)
                     .keyboardShortcut("s")
+                Button("Obsidian에 저장", systemImage: "diamond", action: onObsidianSave)
                 Button("미리보기 열기", systemImage: "eye", action: onPreview)
                     .keyboardShortcut(.space, modifiers: [])
                 Divider()
                 Button("닫기", systemImage: "xmark", action: onClose)
             }
+            .animation(.easeOut(duration: 0.12), value: focusState.isFocused)
+            .gesture(WindowDragGesture())
+            .padding(Self.shadowMargin)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: pinned) { _, newValue in
                 onPinChange(newValue)
             }
-            .animation(.easeOut(duration: 0.12), value: focusState.isFocused)
-            .padding(Self.shadowMargin)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
