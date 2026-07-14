@@ -27,11 +27,12 @@ struct FloatingImageView: View {
             .aspectRatio(contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             // box-shadow — focus: rgba(0,0,0,0.24) 0 3px 8px / not-focus: rgba(0,0,0,0.16) 0 1px 4px
-            .shadow(
-                color: .black.opacity(focusState.isFocused ? 0.24 : 0.16),
-                radius: focusState.isFocused ? 4 : 2,
-                x: 0,
-                y: focusState.isFocused ? 3 : 1
+            // .shadow 필터 대신 블러 도형을 직접 그려서 창 이동·닫기 시 아티팩트를 방지한다
+            .background(
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(.black.opacity(focusState.isFocused ? 0.24 : 0.16))
+                    .blur(radius: focusState.isFocused ? 4 : 2)
+                    .offset(y: focusState.isFocused ? 3 : 1)
             )
             .overlay(alignment: .topTrailing) {
                 if hovering {

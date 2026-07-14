@@ -188,6 +188,12 @@ final class FloatingPanelManager {
         )
 
         panel.orderFrontRegardless()
+        // NSHostingView가 창 속성을 되돌릴 수 있으므로 표시 후 시스템 그림자를 재차 차단
+        panel.hasShadow = false
+        panel.invalidateShadow()
+        // 새 플로팅은 즉시 포커스: 캡처 직후 ⌘C/⌘S/Space가 바로 동작한다
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKey()
         panels.append(panel)
 
         NotificationCenter.default.addObserver(
