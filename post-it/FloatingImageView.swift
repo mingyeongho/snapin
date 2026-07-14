@@ -4,6 +4,7 @@ struct FloatingImageView: View {
     let image: NSImage
     let onClose: () -> Void
     let onCopy: () -> Void
+    let onSave: () -> Void
     let onPinChange: (Bool) -> Void
 
     @State private var hovering = false
@@ -43,6 +44,7 @@ struct FloatingImageView: View {
             .contextMenu {
                 Toggle("모든 데스크톱에서 고정", isOn: $pinned)
                 Button("복사", action: onCopy)
+                Button("저장", action: onSave)
                 Divider()
                 Button("닫기", action: onClose)
             }
