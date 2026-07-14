@@ -66,8 +66,8 @@
 요구 사항: macOS 14+ (개발은 macOS 26 기준), Xcode 26+
 
 ```bash
-git clone https://github.com/mingyeongho/post-it.git
-cd post-it
+git clone https://github.com/mingyeongho/snapin.git
+cd snapin
 xcodebuild -project post-it.xcodeproj -scheme post-it -configuration Debug -derivedDataPath build build
 open build/Build/Products/Debug/Snapin.app
 ```
