@@ -9,6 +9,8 @@ final class FloatingFocusState: ObservableObject {
 struct FloatingImageView: View {
     /// 드롭 섀도가 그려질 투명 여백. 패널 프레임 계산과 공유한다.
     static let shadowMargin: CGFloat = 32
+    /// 메모 영역이 차지하는 총 높이(VStack 간격 포함). 패널 확장량과 정확히 일치해야 한다.
+    static let memoHeight: CGFloat = 150
 
     let image: NSImage
     @ObservedObject var focusState: FloatingFocusState
@@ -17,10 +19,32 @@ struct FloatingImageView: View {
     let onSave: () -> Void
     let onPreview: () -> Void
     let onPinChange: (Bool) -> Void
+    let onMemoToggle: (Bool) -> Void
 
     @State private var pinned = true
+    @State private var showMemo = false
+    @State private var memoText = ""
+    @State private var tagInput = ""
+    @State private var tags: [String] = []
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            imageView
+            if showMemo {
+                memoSection
+            }
+        }
+        .padding(Self.shadowMargin)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onChange(of: pinned) { _, newValue in
+            onPinChange(newValue)
+        }
+        .onChange(of: showMemo) { _, newValue in
+            onMemoToggle(newValue)
+        }
+    }
+
+    private var imageView: some View {
         Image(nsImage: image)
             .resizable()
             .aspectRatio(contentMode: .fit)
@@ -44,6 +68,9 @@ struct FloatingImageView: View {
                 Toggle(isOn: $pinned) {
                     Label("모든 데스크톱에서 고정", systemImage: "pin")
                 }
+                Button(showMemo ? "메모 닫기" : "메모 추가", systemImage: "note.text") {
+                    showMemo.toggle()
+                }
                 Divider()
                 Button("저장", systemImage: "square.and.arrow.down", action: onSave)
                     .keyboardShortcut("s")
@@ -52,11 +79,54 @@ struct FloatingImageView: View {
                 Divider()
                 Button("닫기", systemImage: "xmark", action: onClose)
             }
-            .onChange(of: pinned) { _, newValue in
-                onPinChange(newValue)
-            }
             .animation(.easeOut(duration: 0.12), value: focusState.isFocused)
-            .padding(Self.shadowMargin)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var memoSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextField("메모 입력…", text: $memoText, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(2 ... 2)
+            TextField("태그 입력 후 return", text: $tagInput)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(addTag)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(tags, id: \.self) { tag in
+                        HStack(spacing: 3) {
+                            Text("#\(tag)")
+                                .font(.caption)
+                            Button {
+                                tags.removeAll { $0 == tag }
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color.gray.opacity(0.18)))
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(height: Self.memoHeight - 8)
+        .background(RoundedRectangle(cornerRadius: 10).fill(.regularMaterial))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(Color.gray.opacity(0.5), lineWidth: 1)
+        )
+    }
+
+    private func addTag() {
+        let tag = tagInput.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "#", with: "")
+        tagInput = ""
+        guard !tag.isEmpty, !tags.contains(tag) else { return }
+        tags.append(tag)
     }
 }

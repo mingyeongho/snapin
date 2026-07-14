@@ -81,6 +81,8 @@ final class FloatingPanelManager {
         // responder 체인을 타지 않고 앱에 들어온 ⌘C를 직접 감지한다
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let panel = NSApp.keyWindow as? FloatingPanel else { return event }
+            // 메모 입력 중에는 단축키를 가로채지 않는다 (⌘C = 텍스트 복사)
+            if panel.firstResponder is NSTextView { return event }
             if isCommandC(event) {
                 DebugLog.write("⌘C 감지 → 복사 실행")
                 panel.onCopy?()
@@ -183,6 +185,22 @@ final class FloatingPanelManager {
                     panel?.collectionBehavior = pinned
                         ? [.canJoinAllSpaces, .fullScreenAuxiliary]
                         : [.fullScreenAuxiliary]
+                },
+                onMemoToggle: { [weak panel] shown in
+                    guard let panel else { return }
+                    let delta = FloatingImageView.memoHeight
+                    var frame = panel.frame
+                    if shown {
+                        // 메모 표시 중에는 비율 고정을 풀고 아래로 확장
+                        panel.contentAspectRatio = .zero
+                        frame.size.height += delta
+                        frame.origin.y -= delta
+                    } else {
+                        frame.size.height -= delta
+                        frame.origin.y += delta
+                        panel.contentAspectRatio = frame.size
+                    }
+                    panel.setFrame(frame, display: true, animate: true)
                 }
             )
         )
