@@ -1,1 +1,1 @@
-designated => identifier "min.post-it"
+designated => identifier "min.snapin"

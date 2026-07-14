@@ -36,8 +36,8 @@ enum ObsidianExporter {
     }
 
     /// 폴더 규약: 사용자 볼트를 어지럽히지 않도록 앱 전용 폴더에만 쓴다.
-    /// 노트는 `볼트/Post-it/`, 이미지는 `볼트/Post-it/attachments/`.
-    static let noteFolderName = "Post-it"
+    /// 노트는 `볼트/Snapin/`, 이미지는 `볼트/Snapin/attachments/`.
+    static let noteFolderName = "Snapin"
     static let attachmentFolderName = "attachments"
 
     private static func noteFolder(vaultPath: String) -> URL {

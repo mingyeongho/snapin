@@ -1,11 +1,11 @@
 import SwiftUI
 
 @main
-struct PostItApp: App {
+struct SnapinApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("Post-it", systemImage: "camera.viewfinder") {
+        MenuBarExtra("Snapin", systemImage: "camera.viewfinder") {
             MenuContent(
                 recents: AppState.shared.recents,
                 appState: AppState.shared,
@@ -43,9 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Post-it 최초 설정"
+        alert.messageText = "Snapin 최초 설정"
         alert.informativeText = """
-        ⇧⌘4를 Post-it이 사용하려면 macOS 기본 단축키를 해제해야 합니다.
+        ⇧⌘4를 Snapin이 사용하려면 macOS 기본 단축키를 해제해야 합니다.
 
         시스템 설정 → 키보드 → 키보드 단축키… → 스크린샷에서
         "선택한 부분의 그림을 파일로 저장" (⇧⌘4)을 체크 해제하세요.
