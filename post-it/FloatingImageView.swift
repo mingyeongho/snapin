@@ -5,6 +5,7 @@ struct FloatingImageView: View {
     let onClose: () -> Void
     let onCopy: () -> Void
     let onSave: () -> Void
+    let onPreview: () -> Void
     let onPinChange: (Bool) -> Void
 
     @State private var hovering = false
@@ -48,6 +49,8 @@ struct FloatingImageView: View {
                 Button("복사", systemImage: "doc.on.doc", action: onCopy)
                     .keyboardShortcut("c")
                 Button("저장", systemImage: "square.and.arrow.down", action: onSave)
+                Button("미리보기 열기", systemImage: "eye", action: onPreview)
+                    .keyboardShortcut(.space, modifiers: [])
                 Divider()
                 Button("닫기", systemImage: "xmark", action: onClose)
             }
