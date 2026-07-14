@@ -81,6 +81,7 @@ struct FloatingImageView: View {
                 Button("닫기", systemImage: "xmark", action: onClose)
             }
             .animation(.easeOut(duration: 0.12), value: focusState.isFocused)
+            .gesture(WindowDragGesture())
     }
 
     private var memoSection: some View {

@@ -120,7 +120,9 @@ final class FloatingPanelManager {
         }
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.isMovableByWindowBackground = true
+        // 배경 드래그를 켜면 메모 입력칸 클릭이 창 이동으로 흡수되므로,
+        // 창 이동은 이미지의 WindowDragGesture로만 처리한다
+        panel.isMovableByWindowBackground = false
         panel.backgroundColor = .clear
         panel.isOpaque = false
         // 그림자는 뷰(SwiftUI)에서 투명 여백에 직접 그린다
