@@ -35,17 +35,17 @@ enum ObsidianExporter {
         return list.first(where: \.isOpen) ?? list.max { $0.ts < $1.ts }
     }
 
-    /// 볼트 설정(app.json)의 첨부 파일 폴더. 지정이 없으면 볼트 루트.
+    /// 폴더 규약: 사용자 볼트를 어지럽히지 않도록 앱 전용 폴더에만 쓴다.
+    /// 노트는 `볼트/Post-it/`, 이미지는 `볼트/Post-it/attachments/`.
+    static let noteFolderName = "Post-it"
+    static let attachmentFolderName = "attachments"
+
+    private static func noteFolder(vaultPath: String) -> URL {
+        URL(fileURLWithPath: vaultPath).appendingPathComponent(noteFolderName)
+    }
+
     private static func attachmentFolder(vaultPath: String) -> URL {
-        let vault = URL(fileURLWithPath: vaultPath)
-        let appJSON = vault.appendingPathComponent(".obsidian/app.json")
-        if let data = try? Data(contentsOf: appJSON),
-           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let folder = json["attachmentFolderPath"] as? String,
-           !folder.isEmpty, folder != "/", !folder.hasPrefix(".") {
-            return vault.appendingPathComponent(folder)
-        }
-        return vault
+        noteFolder(vaultPath: vaultPath).appendingPathComponent(attachmentFolderName)
     }
 
     /// 이미지를 볼트에 복사하고 메모 노트를 만든 뒤 Obsidian에서 연다.
@@ -60,9 +60,15 @@ enum ObsidianExporter {
         }
         let fm = FileManager.default
 
-        // 1) 이미지를 첨부 폴더로 복사
+        // 1) 폴더 규약대로 준비하고 이미지를 첨부 폴더로 복사
+        //    (첫 저장 시 Post-it/attachments/까지 자동 생성)
         let attachDir = attachmentFolder(vaultPath: vault.path)
-        try? fm.createDirectory(at: attachDir, withIntermediateDirectories: true)
+        do {
+            try fm.createDirectory(at: attachDir, withIntermediateDirectories: true)
+        } catch {
+            showAlert("폴더 생성 실패", error.localizedDescription)
+            return false
+        }
         let imageDest = attachDir.appendingPathComponent(imageURL.lastPathComponent)
         if !fm.fileExists(atPath: imageDest.path) {
             do {
@@ -81,7 +87,7 @@ enum ObsidianExporter {
         let noteName = safeTitle.isEmpty
             ? imageURL.deletingPathExtension().lastPathComponent
             : safeTitle
-        let noteURL = URL(fileURLWithPath: vault.path)
+        let noteURL = noteFolder(vaultPath: vault.path)
             .appendingPathComponent(noteName + ".md")
 
         var content = ""
@@ -114,7 +120,7 @@ enum ObsidianExporter {
         var components = URLComponents(string: "obsidian://open")!
         components.queryItems = [
             URLQueryItem(name: "vault", value: vault.name),
-            URLQueryItem(name: "file", value: noteName),
+            URLQueryItem(name: "file", value: "\(noteFolderName)/\(noteName)"),
         ]
         if let url = components.url {
             NSWorkspace.shared.open(url)
