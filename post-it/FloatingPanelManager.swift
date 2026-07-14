@@ -188,6 +188,9 @@ final class FloatingPanelManager {
         )
 
         panel.orderFrontRegardless()
+        // NSHostingView가 창 속성을 되돌릴 수 있으므로 표시 후 시스템 그림자를 재차 차단
+        panel.hasShadow = false
+        panel.invalidateShadow()
         panels.append(panel)
 
         NotificationCenter.default.addObserver(
