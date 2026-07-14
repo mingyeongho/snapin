@@ -1,6 +1,22 @@
 import AppKit
 import SwiftUI
 
+/// 클릭하면 키 입력을 받아 ⌘C(이미지 복사)를 처리하는 플로팅 패널.
+private final class FloatingPanel: NSPanel {
+    var onCopy: (() -> Void)?
+
+    override var canBecomeKey: Bool { true }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           event.charactersIgnoringModifiers?.lowercased() == "c" {
+            onCopy?()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
 @MainActor
 final class FloatingPanelManager {
     private var panels: [NSPanel] = []
@@ -10,12 +26,32 @@ final class FloatingPanelManager {
     func show(imageURL: URL, at selection: NSRect? = nil) {
         guard let image = NSImage(contentsOf: imageURL) else { return }
 
-        let panel = NSPanel(
+        let panel = FloatingPanel(
             contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel, .resizable],
             backing: .buffered,
             defer: false
         )
+        panel.onCopy = { [weak panel] in
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            if let data = try? Data(contentsOf: imageURL) {
+                pasteboard.setData(data, forType: .png)
+            } else {
+                pasteboard.writeObjects([image])
+            }
+            // 복사됐다는 짧은 깜빡임 피드백
+            guard let panel else { return }
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.08
+                panel.animator().alphaValue = 0.5
+            }, completionHandler: {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.15
+                    panel.animator().alphaValue = 1
+                }
+            })
+        }
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isMovableByWindowBackground = true
