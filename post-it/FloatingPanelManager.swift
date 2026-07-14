@@ -189,6 +189,12 @@ final class FloatingPanelManager {
                 onCopy: { [weak panel] in panel?.onCopy?() },
                 onSave: { [weak panel] in (panel as? FloatingPanel)?.onSave?() },
                 onPreview: { [weak panel] in (panel as? FloatingPanel)?.onPreview?() },
+                onObsidianSave: { [weak panel] in
+                    if ObsidianExporter.export(imageURL: imageURL, memo: memoState),
+                       let panel {
+                        Self.blink(panel)
+                    }
+                },
                 onPinChange: { [weak panel] pinned in
                     // 고정 ON: 모든 데스크톱(스페이스)에 따라다님
                     // 고정 OFF: 항상 위 유지하되 현재 데스크톱에만 남음

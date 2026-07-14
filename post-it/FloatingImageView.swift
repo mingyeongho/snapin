@@ -17,6 +17,7 @@ struct FloatingImageView: View {
     let onCopy: () -> Void
     let onSave: () -> Void
     let onPreview: () -> Void
+    let onObsidianSave: () -> Void
     let onPinChange: (Bool) -> Void
     let onMemoToggle: () -> Void
 
@@ -52,6 +53,7 @@ struct FloatingImageView: View {
                 Divider()
                 Button("저장", systemImage: "square.and.arrow.down", action: onSave)
                     .keyboardShortcut("s")
+                Button("Obsidian에 저장", systemImage: "diamond", action: onObsidianSave)
                 Button("미리보기 열기", systemImage: "eye", action: onPreview)
                     .keyboardShortcut(.space, modifiers: [])
                 Divider()
