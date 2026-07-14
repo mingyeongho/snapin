@@ -23,6 +23,8 @@ struct FloatingImageView: View {
 
     @State private var pinned = true
     @State private var showMemo = false
+    /// 창 확장이 끝난 뒤에 메모 뷰를 넣어야 이미지 크기가 흔들리지 않는다.
+    @State private var memoVisible = false
     @State private var memoText = ""
     @State private var tagInput = ""
     @State private var tags: [String] = []
@@ -30,8 +32,9 @@ struct FloatingImageView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             imageView
-            if showMemo {
+            if memoVisible {
                 memoSection
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .padding(Self.shadowMargin)
@@ -39,8 +42,20 @@ struct FloatingImageView: View {
         .onChange(of: pinned) { _, newValue in
             onPinChange(newValue)
         }
-        .onChange(of: showMemo) { _, newValue in
-            onMemoToggle(newValue)
+        .onChange(of: showMemo) { _, shown in
+            if shown {
+                // 1) 창을 먼저 확장하고 2) 끝난 뒤 메모 탭만 애니메이션으로 등장
+                onMemoToggle(true)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                    withAnimation(.easeOut(duration: 0.18)) { memoVisible = true }
+                }
+            } else {
+                // 닫을 때는 역순: 메모 탭을 먼저 접고 창을 줄인다
+                withAnimation(.easeIn(duration: 0.15)) { memoVisible = false }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.17) {
+                    onMemoToggle(false)
+                }
+            }
         }
     }
 
