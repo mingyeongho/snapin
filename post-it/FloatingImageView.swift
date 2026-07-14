@@ -43,6 +43,7 @@ struct FloatingImageView: View {
                 }
                 Divider()
                 Button("저장", systemImage: "square.and.arrow.down", action: onSave)
+                    .keyboardShortcut("s")
                 Button("미리보기 열기", systemImage: "eye", action: onPreview)
                     .keyboardShortcut(.space, modifiers: [])
                 Divider()

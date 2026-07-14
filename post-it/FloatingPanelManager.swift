@@ -3,17 +3,21 @@ import Carbon.HIToolbox
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 한글 등 다른 입력 소스에서도 동작하도록 문자 대신 물리 키 코드로 ⌘C를 판별한다.
+/// 한글 등 다른 입력 소스에서도 동작하도록 문자 대신 물리 키 코드로 단축키를 판별한다.
 /// (한글 모드에서는 charactersIgnoringModifiers가 "c"가 아니라 "ㅊ"으로 들어온다)
-private func isCommandC(_ event: NSEvent) -> Bool {
+private func isCommand(_ event: NSEvent, keyCode: Int) -> Bool {
     event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
-        && event.keyCode == UInt16(kVK_ANSI_C)
+        && event.keyCode == UInt16(keyCode)
 }
+
+private func isCommandC(_ event: NSEvent) -> Bool { isCommand(event, keyCode: kVK_ANSI_C) }
+private func isCommandS(_ event: NSEvent) -> Bool { isCommand(event, keyCode: kVK_ANSI_S) }
 
 /// 클릭하면 키 입력을 받아 ⌘C(이미지 복사)를 처리하는 플로팅 패널.
 private final class FloatingPanel: NSPanel {
     var onCopy: (() -> Void)?
     var onPreview: (() -> Void)?
+    var onSave: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
 
@@ -31,12 +35,20 @@ private final class FloatingPanel: NSPanel {
             onCopy?()
             return true
         }
+        if isCommandS(event) {
+            onSave?()
+            return true
+        }
         return super.performKeyEquivalent(with: event)
     }
 
     override func keyDown(with event: NSEvent) {
         if isCommandC(event) {
             onCopy?()
+            return
+        }
+        if isCommandS(event) {
+            onSave?()
             return
         }
         if event.keyCode == UInt16(kVK_Space),
@@ -57,12 +69,18 @@ final class FloatingPanelManager {
     init() {
         // responder 체인을 타지 않고 앱에 들어온 ⌘C를 직접 감지한다
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard isCommandC(event),
-                  let panel = NSApp.keyWindow as? FloatingPanel
-            else { return event }
-            DebugLog.write("⌘C 감지 → 복사 실행")
-            panel.onCopy?()
-            return nil
+            guard let panel = NSApp.keyWindow as? FloatingPanel else { return event }
+            if isCommandC(event) {
+                DebugLog.write("⌘C 감지 → 복사 실행")
+                panel.onCopy?()
+                return nil
+            }
+            if isCommandS(event) {
+                DebugLog.write("⌘S 감지 → 저장 실행")
+                panel.onSave?()
+                return nil
+            }
+            return event
         }
     }
 
@@ -116,15 +134,16 @@ final class FloatingPanelManager {
         panel.onPreview = {
             Self.openInPreviewApp(imageURL)
         }
+        panel.onSave = { [weak panel] in
+            Self.saveWithDialog(imageURL: imageURL, panel: panel)
+        }
 
         panel.contentView = NSHostingView(
             rootView: FloatingImageView(
                 image: image,
                 onClose: { [weak panel] in panel?.close() },
                 onCopy: { [weak panel] in panel?.onCopy?() },
-                onSave: { [weak panel] in
-                    Self.saveWithDialog(imageURL: imageURL, panel: panel)
-                },
+                onSave: { [weak panel] in (panel as? FloatingPanel)?.onSave?() },
                 onPreview: { [weak panel] in (panel as? FloatingPanel)?.onPreview?() },
                 onPinChange: { [weak panel] pinned in
                     // 고정 ON: 모든 데스크톱(스페이스)에 따라다님
