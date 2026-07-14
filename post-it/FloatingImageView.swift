@@ -37,7 +37,6 @@ struct FloatingImageView: View {
                     .blur(radius: focusState.isFocused ? 4 : 2)
                     .offset(y: focusState.isFocused ? 3 : 1)
             )
-            .onTapGesture(count: 2, perform: onClose)
             .contextMenu {
                 Button("복사", systemImage: "doc.on.doc", action: onCopy)
                     .keyboardShortcut("c")
