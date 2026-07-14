@@ -18,8 +18,6 @@ struct MemoPanelView: View {
     @ObservedObject var state: CaptureMemoState
     let onClose: () -> Void
 
-    @State private var tagInput = ""
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -41,34 +39,8 @@ struct MemoPanelView: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.headline)
 
-            // 태그
-            TextField("태그 입력 후 return", text: $tagInput)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit(addTag)
-            if !state.tags.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        ForEach(state.tags, id: \.self) { tag in
-                            HStack(spacing: 3) {
-                                Text("#\(tag)")
-                                    .font(.caption)
-                                Button {
-                                    state.tags.removeAll { $0 == tag }
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(Color.gray.opacity(0.18)))
-                        }
-                    }
-                }
-                .frame(height: 24)
-            }
+            // 태그: 입력칸 안에서 토큰(칩)으로 표시된다
+            TagTokenField(tags: $state.tags)
 
             // 마크다운
             ZStack(alignment: .topLeading) {
@@ -100,13 +72,5 @@ struct MemoPanelView: View {
             RoundedRectangle(cornerRadius: 12)
                 .strokeBorder(Color.gray.opacity(0.4), lineWidth: 1)
         )
-    }
-
-    private func addTag() {
-        let tag = tagInput.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "#", with: "")
-        tagInput = ""
-        guard !tag.isEmpty, !state.tags.contains(tag) else { return }
-        state.tags.append(tag)
     }
 }
