@@ -26,22 +26,12 @@ struct FloatingImageView: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10))
-            // 1px 링 — focus: rgba(0,0,0,0.08) / not-focus: rgba(27,31,35,0.15)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(
-                        focusState.isFocused
-                            ? Color.black.opacity(0.08)
-                            : Color(red: 27 / 255, green: 31 / 255, blue: 35 / 255).opacity(0.15),
-                        lineWidth: 1
-                    )
-            )
-            // 블러 그림자 — focus: rgba(0,0,0,0.05) 0 6px 24px / not-focus: rgba(0,0,0,0.02) 0 1px 3px
+            // box-shadow — focus: rgba(0,0,0,0.24) 0 3px 8px / not-focus: rgba(0,0,0,0.16) 0 1px 4px
             .shadow(
-                color: .black.opacity(focusState.isFocused ? 0.05 : 0.02),
-                radius: focusState.isFocused ? 12 : 1.5,
+                color: .black.opacity(focusState.isFocused ? 0.24 : 0.16),
+                radius: focusState.isFocused ? 4 : 2,
                 x: 0,
-                y: focusState.isFocused ? 6 : 1
+                y: focusState.isFocused ? 3 : 1
             )
             .overlay(alignment: .topTrailing) {
                 if hovering {
