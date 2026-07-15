@@ -52,7 +52,7 @@ struct MemoPanelView: View {
                         .padding(.leading, 8)
                         .allowsHitTesting(false)
                 }
-                MarkdownTextEditor(text: $state.memoText)
+                MarkdownTextEditor(text: $state.memoText, autoFocus: true)
             }
             .frame(maxHeight: .infinity)
             .background(

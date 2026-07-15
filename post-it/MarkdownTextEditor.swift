@@ -5,6 +5,8 @@ import SwiftUI
 /// 원문 텍스트는 그대로 유지하고 서식(굵게·기울임·코드·헤딩·리스트·링크)만 입힌다.
 struct MarkdownTextEditor: NSViewRepresentable {
     @Binding var text: String
+    /// true면 뷰가 창에 붙는 즉시 커서를 이 에디터로 가져온다.
+    var autoFocus = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -23,6 +25,12 @@ struct MarkdownTextEditor: NSViewRepresentable {
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = false
         scroll.autohidesScrollers = true
+        if autoFocus {
+            // makeNSView 시점에는 아직 window가 없으므로 다음 런루프에서 포커스
+            DispatchQueue.main.async {
+                textView.window?.makeFirstResponder(textView)
+            }
+        }
         return scroll
     }
 
