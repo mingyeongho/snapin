@@ -79,14 +79,9 @@ enum ObsidianExporter {
             }
         }
 
-        // 2) 제목 → 노트 이름, 태그 → frontmatter, 메모 → 본문
-        let safeTitle = memo.title
-            .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: ":", with: ".")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let noteName = safeTitle.isEmpty
-            ? imageURL.deletingPathExtension().lastPathComponent
-            : safeTitle
+        // 2) 노트 파일명은 항상 캡처 이미지 이름 — 이미지와 노트가 같은 이름으로 짝을 이룬다.
+        //    메모의 제목은 본문 상단 헤딩(#)으로 들어간다.
+        let noteName = imageURL.deletingPathExtension().lastPathComponent
         let noteURL = noteFolder(vaultPath: vault.path)
             .appendingPathComponent(noteName + ".md")
 
@@ -95,6 +90,10 @@ enum ObsidianExporter {
             content += "---\ntags:\n"
                 + memo.tags.map { "  - \($0)" }.joined(separator: "\n")
                 + "\n---\n\n"
+        }
+        let title = memo.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !title.isEmpty {
+            content += "# \(title)\n\n"
         }
         content += "![[\(imageURL.lastPathComponent)]]\n"
         if !memo.memoText.isEmpty {
