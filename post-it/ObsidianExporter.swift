@@ -60,42 +60,40 @@ enum ObsidianExporter {
         }
         let fm = FileManager.default
 
-        // 1) 폴더 규약대로 준비하고 이미지를 첨부 폴더로 복사
-        //    (첫 저장 시 Post-it/attachments/까지 자동 생성)
+        // 1) 메모의 제목이 노트 파일명과 이미지 파일명이 된다 (비어 있으면 원본 이미지 이름)
+        let safeTitle = memo.title
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: ".")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseName = safeTitle.isEmpty
+            ? imageURL.deletingPathExtension().lastPathComponent
+            : safeTitle
+        let imageName = baseName + ".png"
+
+        // 2) 폴더 규약대로 준비하고 이미지를 제목 이름으로 복사 (재저장 시 덮어쓰기)
         let attachDir = attachmentFolder(vaultPath: vault.path)
         do {
             try fm.createDirectory(at: attachDir, withIntermediateDirectories: true)
+            let imageDest = attachDir.appendingPathComponent(imageName)
+            if fm.fileExists(atPath: imageDest.path) {
+                try fm.removeItem(at: imageDest)
+            }
+            try fm.copyItem(at: imageURL, to: imageDest)
         } catch {
-            showAlert("폴더 생성 실패", error.localizedDescription)
+            showAlert("이미지 복사 실패", error.localizedDescription)
             return false
         }
-        let imageDest = attachDir.appendingPathComponent(imageURL.lastPathComponent)
-        if !fm.fileExists(atPath: imageDest.path) {
-            do {
-                try fm.copyItem(at: imageURL, to: imageDest)
-            } catch {
-                showAlert("이미지 복사 실패", error.localizedDescription)
-                return false
-            }
-        }
 
-        // 2) 노트 파일명은 항상 캡처 이미지 이름 — 이미지와 노트가 같은 이름으로 짝을 이룬다.
-        //    메모의 제목은 본문 상단 헤딩(#)으로 들어간다.
-        let noteName = imageURL.deletingPathExtension().lastPathComponent
+        // 3) 노트 작성: 태그 frontmatter + 이미지 임베드 + 메모 본문
         let noteURL = noteFolder(vaultPath: vault.path)
-            .appendingPathComponent(noteName + ".md")
-
+            .appendingPathComponent(baseName + ".md")
         var content = ""
         if !memo.tags.isEmpty {
             content += "---\ntags:\n"
                 + memo.tags.map { "  - \($0)" }.joined(separator: "\n")
                 + "\n---\n\n"
         }
-        let title = memo.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !title.isEmpty {
-            content += "# \(title)\n\n"
-        }
-        content += "![[\(imageURL.lastPathComponent)]]\n"
+        content += "![[\(imageName)]]\n"
         if !memo.memoText.isEmpty {
             content += "\n\(memo.memoText)\n"
         }
@@ -109,11 +107,11 @@ enum ObsidianExporter {
             return false
         }
 
-        // 3) Obsidian에서 노트 열기
+        // 4) Obsidian에서 노트 열기
         var components = URLComponents(string: "obsidian://open")!
         components.queryItems = [
             URLQueryItem(name: "vault", value: vault.name),
-            URLQueryItem(name: "file", value: "\(noteFolderName)/\(noteName)"),
+            URLQueryItem(name: "file", value: "\(noteFolderName)/\(baseName)"),
         ]
         if let url = components.url {
             NSWorkspace.shared.open(url)

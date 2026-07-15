@@ -18,6 +18,8 @@ struct MemoPanelView: View {
     @ObservedObject var state: CaptureMemoState
     let onClose: () -> Void
 
+    @FocusState private var titleFocused: Bool
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -34,10 +36,11 @@ struct MemoPanelView: View {
             .contentShape(Rectangle())
             .gesture(WindowDragGesture())
 
-            // 제목: 저장 시 실제 파일명으로 사용된다
+            // 제목: 저장 시 노트·이미지 파일명으로 사용된다
             TextField("제목", text: $state.title)
                 .textFieldStyle(.roundedBorder)
                 .font(.headline)
+                .focused($titleFocused)
 
             // 태그: 입력칸 안에서 토큰(칩)으로 표시된다
             TagTokenField(tags: $state.tags)
@@ -52,7 +55,7 @@ struct MemoPanelView: View {
                         .padding(.leading, 8)
                         .allowsHitTesting(false)
                 }
-                MarkdownTextEditor(text: $state.memoText, autoFocus: true)
+                MarkdownTextEditor(text: $state.memoText)
             }
             .frame(maxHeight: .infinity)
             .background(
@@ -72,5 +75,11 @@ struct MemoPanelView: View {
             RoundedRectangle(cornerRadius: 12)
                 .strokeBorder(Color.gray.opacity(0.4), lineWidth: 1)
         )
+        .onAppear {
+            // 메모 탭이 열리면 제목부터 입력할 수 있게 자동 포커스
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                titleFocused = true
+            }
+        }
     }
 }

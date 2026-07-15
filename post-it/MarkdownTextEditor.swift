@@ -115,5 +115,14 @@ struct MarkdownTextEditor: NSViewRepresentable {
             parent.text = textView.string
             MarkdownTextEditor.applyHighlighting(to: textView)
         }
+
+        /// Shift+Tab이면 이전 입력칸(태그 → 제목)으로 포커스를 넘긴다.
+        func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            if commandSelector == #selector(NSResponder.insertBacktab(_:)) {
+                textView.window?.selectPreviousKeyView(textView)
+                return true
+            }
+            return false
+        }
     }
 }
