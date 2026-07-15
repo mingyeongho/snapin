@@ -83,8 +83,15 @@ final class FloatingPanelManager {
         // responder 체인을 타지 않고 앱에 들어온 ⌘C를 직접 감지한다
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let panel = NSApp.keyWindow as? FloatingPanel else { return event }
-            // 메모 입력 중에는 단축키를 가로채지 않는다 (⌘C = 텍스트 복사)
-            if panel.firstResponder is NSTextView { return event }
+            // 메모 입력 중에는 단축키를 가로채지 않는다 (⌘C = 텍스트 복사).
+            // 단 ⌘S는 예외: 입력 중에도 저장(메모 패널이면 Obsidian 내보내기)을 실행한다
+            if panel.firstResponder is NSTextView {
+                if isCommandS(event) {
+                    panel.onSave?()
+                    return nil
+                }
+                return event
+            }
             if isCommandC(event) {
                 DebugLog.write("⌘C 감지 → 복사 실행")
                 panel.onCopy?()
@@ -204,7 +211,7 @@ final class FloatingPanelManager {
                 },
                 onMemoToggle: { [weak self, weak panel] in
                     guard let self, let panel = panel as? FloatingPanel else { return }
-                    self.toggleMemoPanel(for: panel, memoState: memoState)
+                    self.toggleMemoPanel(for: panel, imageURL: imageURL, memoState: memoState)
                 }
             )
         )
@@ -242,7 +249,11 @@ final class FloatingPanelManager {
     }
 
     /// 캡처 옆에 400x400 메모 탭을 열거나 닫는다.
-    private func toggleMemoPanel(for capturePanel: FloatingPanel, memoState: CaptureMemoState) {
+    private func toggleMemoPanel(
+        for capturePanel: FloatingPanel,
+        imageURL: URL,
+        memoState: CaptureMemoState
+    ) {
         let key = ObjectIdentifier(capturePanel)
         if let existing = memoPanels.removeValue(forKey: key) {
             existing.close()
@@ -263,10 +274,17 @@ final class FloatingPanelManager {
         memoPanel.isReleasedWhenClosed = false
         memoPanel.hidesOnDeactivate = false
         memoPanel.setContentSize(NSSize(width: 400, height: 400))
+        // 메모 패널에서 ⌘S = Obsidian으로 내보내기 (입력 중에도 동작)
+        memoPanel.onSave = { [weak memoPanel] in
+            if ObsidianExporter.export(imageURL: imageURL, memo: memoState),
+               let memoPanel {
+                Self.blink(memoPanel)
+            }
+        }
         memoPanel.contentView = NSHostingView(
             rootView: MemoPanelView(state: memoState) { [weak self, weak capturePanel] in
                 guard let self, let capturePanel else { return }
-                self.toggleMemoPanel(for: capturePanel, memoState: memoState)
+                self.toggleMemoPanel(for: capturePanel, imageURL: imageURL, memoState: memoState)
             }
         )
 
