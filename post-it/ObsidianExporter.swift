@@ -60,67 +60,58 @@ enum ObsidianExporter {
         }
         let fm = FileManager.default
 
-        // 1) 폴더 규약대로 준비하고 이미지를 첨부 폴더로 복사
-        //    (첫 저장 시 Post-it/attachments/까지 자동 생성)
-        let attachDir = attachmentFolder(vaultPath: vault.path)
-        do {
-            try fm.createDirectory(at: attachDir, withIntermediateDirectories: true)
-        } catch {
-            showAlert("폴더 생성 실패", error.localizedDescription)
-            return false
-        }
-        let imageDest = attachDir.appendingPathComponent(imageURL.lastPathComponent)
-        if !fm.fileExists(atPath: imageDest.path) {
-            do {
-                try fm.copyItem(at: imageURL, to: imageDest)
-            } catch {
-                showAlert("이미지 복사 실패", error.localizedDescription)
-                return false
-            }
-        }
-
-        // 2) 제목 → 노트 이름, 태그 → frontmatter, 메모 → 본문
+        // 1) 메모의 제목이 노트 파일명과 이미지 파일명이 된다 (비어 있으면 원본 이미지 이름)
         let safeTitle = memo.title
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: ".")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let noteName = safeTitle.isEmpty
+        let baseName = safeTitle.isEmpty
             ? imageURL.deletingPathExtension().lastPathComponent
             : safeTitle
-        let noteURL = noteFolder(vaultPath: vault.path)
-            .appendingPathComponent(noteName + ".md")
+        let imageName = baseName + ".png"
 
+        // 2) 폴더 규약대로 준비하고 이미지를 제목 이름으로 복사 (재저장 시 덮어쓰기)
+        let attachDir = attachmentFolder(vaultPath: vault.path)
+        do {
+            try fm.createDirectory(at: attachDir, withIntermediateDirectories: true)
+            let imageDest = attachDir.appendingPathComponent(imageName)
+            if fm.fileExists(atPath: imageDest.path) {
+                try fm.removeItem(at: imageDest)
+            }
+            try fm.copyItem(at: imageURL, to: imageDest)
+        } catch {
+            showAlert("이미지 복사 실패", error.localizedDescription)
+            return false
+        }
+
+        // 3) 노트 작성: 태그 frontmatter + 이미지 임베드 + 메모 본문
+        let noteURL = noteFolder(vaultPath: vault.path)
+            .appendingPathComponent(baseName + ".md")
         var content = ""
         if !memo.tags.isEmpty {
             content += "---\ntags:\n"
                 + memo.tags.map { "  - \($0)" }.joined(separator: "\n")
                 + "\n---\n\n"
         }
-        content += "![[\(imageURL.lastPathComponent)]]\n"
+        content += "![[\(imageName)]]\n"
         if !memo.memoText.isEmpty {
             content += "\n\(memo.memoText)\n"
         }
 
         do {
-            if fm.fileExists(atPath: noteURL.path) {
-                // 같은 이름의 노트가 있으면 덮어쓰지 않고 뒤에 덧붙인다
-                let handle = try FileHandle(forWritingTo: noteURL)
-                defer { try? handle.close() }
-                try handle.seekToEnd()
-                try handle.write(contentsOf: Data(("\n---\n\n" + content).utf8))
-            } else {
-                try content.write(to: noteURL, atomically: true, encoding: .utf8)
-            }
+            // 같은 제목의 노트가 있으면 최신 내용으로 덮어쓴다
+            // (메모 수정 후 다시 저장하면 노트가 갱신되는 동작)
+            try content.write(to: noteURL, atomically: true, encoding: .utf8)
         } catch {
             showAlert("노트 저장 실패", error.localizedDescription)
             return false
         }
 
-        // 3) Obsidian에서 노트 열기
+        // 4) Obsidian에서 노트 열기
         var components = URLComponents(string: "obsidian://open")!
         components.queryItems = [
             URLQueryItem(name: "vault", value: vault.name),
-            URLQueryItem(name: "file", value: "\(noteFolderName)/\(noteName)"),
+            URLQueryItem(name: "file", value: "\(noteFolderName)/\(baseName)"),
         ]
         if let url = components.url {
             NSWorkspace.shared.open(url)
