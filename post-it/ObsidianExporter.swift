@@ -102,15 +102,9 @@ enum ObsidianExporter {
         }
 
         do {
-            if fm.fileExists(atPath: noteURL.path) {
-                // 같은 이름의 노트가 있으면 덮어쓰지 않고 뒤에 덧붙인다
-                let handle = try FileHandle(forWritingTo: noteURL)
-                defer { try? handle.close() }
-                try handle.seekToEnd()
-                try handle.write(contentsOf: Data(("\n---\n\n" + content).utf8))
-            } else {
-                try content.write(to: noteURL, atomically: true, encoding: .utf8)
-            }
+            // 같은 제목의 노트가 있으면 최신 내용으로 덮어쓴다
+            // (메모 수정 후 다시 저장하면 노트가 갱신되는 동작)
+            try content.write(to: noteURL, atomically: true, encoding: .utf8)
         } catch {
             showAlert("노트 저장 실패", error.localizedDescription)
             return false
